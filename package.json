@@ -1,0 +1,15 @@
+{
+  "name": "multi-window-video-tester",
+  "version": "1.0.0",
+  "description": "Multi-window video player grid and watch time testing dashboard",
+  "main": "server.js",
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  },
+  "dependencies": {
+    "cors": "^2.8.6",
+    "express": "^4.22.3"
+  }
+}

@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Multi-Window Video Stream & Load Tester</title>
+  <link rel="stylesheet" href="style.css">
+  <!-- HLS.js for HLS streaming support -->
+  <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
+  <!-- Lucide icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+</head>
+<body>
+  <div class="app-container">
+    <!-- Sidebar / Control Panel -->
+    <aside class="sidebar">
+      <div class="brand">
+        <i data-lucide="grid"></i>
+        <h2>StreamGrid Pro</h2>
+      </div>
+      <p class="subtitle">Multi-Window Video & Load Testing Suite</p>
+
+      <!-- Grid Preset Controls -->
+      <div class="panel-section">
+        <h3><i data-lucide="layout-grid"></i> Play Windows Grid</h3>
+        <div class="grid-buttons">
+          <button class="grid-btn" data-count="8">8 Windows</button>
+          <button class="grid-btn active" data-count="16">16 Windows</button>
+          <button class="grid-btn" data-count="32">32 Windows</button>
+          <button class="grid-btn" data-count="64">64 Windows</button>
+          <button class="grid-btn" data-count="128">128 Windows</button>
+        </div>
+      </div>
+
+      <!-- Video Source Configuration -->
+      <div class="panel-section">
+        <h3><i data-lucide="video"></i> Video Stream Source</h3>
+
+        <!-- Platform Quick Selector -->
+        <div class="platform-tabs">
+          <button class="platform-tab active" data-platform="youtube"><i data-lucide="youtube"></i> YouTube</button>
+          <button class="platform-tab" data-platform="facebook"><i data-lucide="facebook"></i> Facebook</button>
+          <button class="platform-tab" data-platform="hls"><i data-lucide="radio"></i> HLS / MP4</button>
+        </div>
+
+        <!-- YouTube Input Section -->
+        <div id="youtubeInputSection" class="platform-section">
+          <div class="form-group">
+            <label for="youtubeUrl"><strong>Paste YouTube Video or Live Link:</strong></label>
+            <input type="text" id="youtubeUrl" placeholder="https://www.youtube.com/watch?v=..." value="https://www.youtube.com/watch?v=jfKfPfyJRdk">
+            <span class="field-hint">Supports watch links, shorts, and YouTube Live streams</span>
+          </div>
+        </div>
+
+        <!-- Facebook Input Section -->
+        <div id="facebookInputSection" class="platform-section" style="display: none;">
+          <div class="form-group">
+            <label for="facebookUrl"><strong>Paste Facebook Video Link:</strong></label>
+            <input type="text" id="facebookUrl" placeholder="https://www.facebook.com/watch/?v=...">
+            <span class="field-hint">Supports Facebook watch & page video URLs</span>
+          </div>
+        </div>
+
+        <!-- HLS / Generic Input Section -->
+        <div id="hlsInputSection" class="platform-section" style="display: none;">
+          <div class="form-group">
+            <label for="streamType">Source Type:</label>
+            <select id="streamType">
+              <option value="hls">HLS Stream (.m3u8)</option>
+              <option value="mp4">Direct MP4 Video</option>
+              <option value="iframe">Generic Web Embed</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="streamPreset">Preset Sample Stream:</label>
+            <select id="streamPreset">
+              <option value="https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8">Big Buck Bunny (HLS)</option>
+              <option value="https://playertest.longtailvideo.com/adaptive/oceans_aes/oceans_aes.m3u8">Oceans AES (HLS)</option>
+              <option value="https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4">For Bigger Blazes (MP4)</option>
+              <option value="custom">-- Custom Stream URL --</option>
+            </select>
+          </div>
+          <div class="form-group" id="customUrlGroup" style="display: none;">
+            <label for="customUrl">Custom URL:</label>
+            <input type="text" id="customUrl" placeholder="https://example.com/stream.m3u8">
+          </div>
+        </div>
+
+        <button id="applySourceBtn" class="btn primary-btn"><i data-lucide="refresh-cw"></i> Apply Link to All Windows</button>
+      </div>
+
+      <!-- IP / Proxy Routing Configuration -->
+      <div class="panel-section">
+        <h3><i data-lucide="network"></i> IP & Proxy Routing</h3>
+        <div class="form-group">
+          <label for="proxyMode">IP Assignment Mode:</label>
+          <select id="proxyMode">
+            <option value="groups">Group Ranges (e.g. 4 Groups of IPs)</option>
+            <option value="unique">Unique IP Per Window (Simulated)</option>
+            <option value="backend">Backend Proxy Tunnel (Node.js Relay)</option>
+          </select>
+        </div>
+        <div id="proxyGroupSettings">
+          <div class="ip-preset-list">
+            <div class="ip-tag-info"><span class="dot g1"></span> Win 1-8: <span>185.220.101.4 (Group A)</span></div>
+            <div class="ip-tag-info"><span class="dot g2"></span> Win 9-16: <span>104.28.19.82 (Group B)</span></div>
+            <div class="ip-tag-info"><span class="dot g3"></span> Win 17-32: <span>198.51.100.45 (Group C)</span></div>
+            <div class="ip-tag-info"><span class="dot g4"></span> Win 33+: <span>203.0.113.12 (Group D)</span></div>
+          </div>
+        </div>
+        <button id="randomizeIpsBtn" class="btn secondary-btn sm"><i data-lucide="shuffle"></i> Rotate Proxy IPs</button>
+      </div>
+
+      <!-- Optimization Settings -->
+      <div class="panel-section">
+        <h3><i data-lucide="zap"></i> Performance Mode</h3>
+        <div class="checkbox-group">
+          <input type="checkbox" id="muteAllCheck" checked>
+          <label for="muteAllCheck">Auto-Mute Windows (Required for Autoplay & CPU)</label>
+        </div>
+        <div class="checkbox-group">
+          <input type="checkbox" id="audioOnlyCheck">
+          <label for="audioOnlyCheck">Simulated Load Mode (Canvas Preview)</label>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main View Area -->
+    <main class="main-content">
+      <!-- Top Header Controls & Live Metrics -->
+      <header class="top-bar">
+        <div class="global-controls">
+          <button id="playAllBtn" class="btn success-btn"><i data-lucide="play"></i> Play All</button>
+          <button id="pauseAllBtn" class="btn warning-btn"><i data-lucide="pause"></i> Pause All</button>
+          <button id="muteToggleBtn" class="btn icon-btn"><i data-lucide="volume-x"></i></button>
+          <button id="syncBtn" class="btn icon-btn" title="Sync Video Playhead Timestamps"><i data-lucide="rotate-ccw"></i></button>
+        </div>
+
+        <!-- Real-Time Metrics -->
+        <div class="metrics-bar">
+          <div class="metric-card">
+            <span class="metric-label">Active Windows</span>
+            <span class="metric-value" id="activeWindowsVal">16 / 16</span>
+          </div>
+          <div class="metric-card highlight">
+            <span class="metric-label">Total Watch Hours</span>
+            <span class="metric-value" id="watchHoursVal">0.0000 hrs</span>
+            <span class="metric-sub" id="watchSecsVal">0 total seconds</span>
+          </div>
+          <div class="metric-card">
+            <span class="metric-label">Completed Views</span>
+            <span class="metric-value" id="viewsCountVal">0</span>
+          </div>
+          <div class="metric-card">
+            <span class="metric-label">Simulated IPs</span>
+            <span class="metric-value" id="ipCountVal">4 IPs</span>
+          </div>
+          <div class="metric-card">
+            <span class="metric-label">Est. Bandwidth</span>
+            <span class="metric-value" id="bandwidthVal">0.0 Mbps</span>
+          </div>
+        </div>
+      </header>
+
+      <!-- Video Windows Grid Container -->
+      <div class="grid-wrapper">
+        <div id="videoGrid" class="video-grid grid-16">
+          <!-- Dynamically populated video cards -->
+        </div>
+      </div>
+
+      <!-- Architecture & Tech Stack Info Footer Bar -->
+      <footer class="tech-bar">
+        <div class="tech-info">
+          <span><i data-lucide="check-circle-2"></i> <strong>Web Platform Selected</strong></span>
+          <span><i data-lucide="globe"></i> Multi-IP Routing: Active Proxy Relay simulation</span>
+        </div>
+        <button id="openDocsBtn" class="btn link-btn"><i data-lucide="book-open"></i> Architecture & Playwright Headless Guide</button>
+      </footer>
+    </main>
+  </div>
+
+  <!-- Documentation & Script Guide Modal -->
+  <div id="docsModal" class="modal-overlay" style="display: none;">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2><i data-lucide="cpu"></i> Architecture & Multi-IP Testing Guide</h2>
+        <button id="closeDocsBtn" class="close-btn">&times;</button>
+      </div>
+      <div class="modal-body">
+        <h3>1. Web vs Mobile Comparison</h3>
+        <table class="comparison-table">
+          <thead>
+            <tr>
+              <th>Feature</th>
+              <th>Web (Browser / Node)</th>
+              <th>Mobile (iOS / Android)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Concurrent Playback</strong></td>
+              <td><span class="badge green">High (Up to 128+ windows with hardware acceleration)</span></td>
+              <td><span class="badge red">Severely Restricted (1-2 video elements max)</span></td>
+            </tr>
+            <tr>
+              <td><strong>OS & Memory Limits</strong></td>
+              <td><span class="badge green">Flexible desktop CPU/RAM scaling</span></td>
+              <td><span class="badge red">Strict OS memory limits & app termination</span></td>
+            </tr>
+            <tr>
+              <td><strong>Autoplay Policy</strong></td>
+              <td><span class="badge green">Allowed when muted</span></td>
+              <td><span class="badge yellow">Requires explicit user touch gesture</span></td>
+            </tr>
+            <tr>
+              <td><strong>Multi-IP & Proxying</strong></td>
+              <td><span class="badge green">Easy via Headless Chrome / Proxy workers</span></td>
+              <td><span class="badge red">Requires VPN profiles or device farms</span></td>
+            </tr>
+          </tbody>
+        </table>
+
+        <h3>2. Platform Embed Restrictions Note</h3>
+        <p>Third-party platforms like <strong>YouTube</strong> and <strong>Facebook</strong> allow embedded iframe playback on web pages. However, platform engagement analytics (such as watch time or view counts) enforce strict anti-bot and cross-origin security rules that ignore unauthenticated iframe grid views or duplicate client IP connections.</p>
+        <p>For actual load testing across isolated IP addresses, refer to the included Playwright headless browser script (<code>playwright-multi-ip.js</code>) which launches distinct browser sessions with individual proxies.</p>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
