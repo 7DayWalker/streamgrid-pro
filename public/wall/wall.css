@@ -1,0 +1,107 @@
+:root {
+  color-scheme: dark;
+  --bg: #111819;
+  --panel: #1b2425;
+  --display: #101718;
+  --line: #3c4b4c;
+  --ink: #f0f5ee;
+  --muted: #b0bdb8;
+  --signal: #d9fc8a;
+  --heading: 'Bahnschrift', 'Franklin Gothic Medium', 'Trebuchet MS', sans-serif;
+  --mono: 'Cascadia Code', Consolas, 'Courier New', monospace;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 1rem/1.5 'Segoe UI', Verdana, sans-serif; }
+button, input, select { font: inherit; }
+button, a, input, select { border-radius: 4px; }
+a { color: var(--signal); }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--signal); outline-offset: 3px; }
+
+.masthead {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 14px max(16px, 4vw);
+  border-bottom: 1px solid var(--line);
+  background: var(--display);
+}
+.brand { display: flex; align-items: center; gap: 10px; letter-spacing: .16em; font: 700 1.05rem var(--heading); }
+.brand-mark { color: var(--signal); font-size: 1.5rem; }
+.lab-link { font-size: .88rem; }
+
+main, body > footer { max-width: 1920px; margin-inline: auto; padding-inline: max(16px, 4vw); }
+.intro { padding-block: clamp(24px, 5vw, 62px) 24px; }
+.kicker, .field-label, .tile-title, .platform, #wallStatus { font-family: var(--mono); }
+.kicker { margin: 0; color: var(--signal); font-size: .78rem; letter-spacing: .12em; text-transform: uppercase; }
+.kicker span[aria-hidden='true'] { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; background: currentColor; }
+h1 { margin: 4px 0; font: 700 clamp(2.8rem, 8vw, 5.6rem)/1.05 var(--heading); letter-spacing: -.05em; }
+h1 span { color: var(--signal); }
+.intro > p:last-child { margin-bottom: 0; color: var(--muted); max-width: 62ch; }
+
+.controls { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 18px 30px; padding: 18px; background: var(--panel); border: 1px solid var(--line); border-top: 2px solid var(--signal); }
+.sizes, .tile-controls, .wall-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.field-label { display: block; margin-bottom: 5px; color: var(--muted); font-size: .76rem; }
+.sizes button, .tile-action {
+  padding: 7px 12px;
+  border: 1px solid var(--line);
+  color: var(--ink);
+  background: var(--display);
+}
+.sizes button:hover, .tile-action:not(:disabled):hover { border-color: var(--signal); }
+.tile-action:disabled { opacity: .5; cursor: default; }
+.sizes button[aria-pressed='true'], .primary { background: var(--signal); border: 1px solid var(--signal); color: #182013; font-weight: 700; }
+.link-form { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; gap: 5px 10px; }
+.link-form input, .link-form select { display: block; width: 100%; min-width: 0; padding: 8px; margin-top: 5px; border: 1px solid var(--line); background: var(--display); color: var(--ink); }
+.link-form input::placeholder { color: var(--muted); }
+.primary { padding: 7px 12px; margin-top: 23px; }
+.primary:hover { background: #f0ffcf; }
+#linkHelp, #formStatus { grid-column: 1 / -1; margin: 0; color: var(--muted); font-size: .82rem; }
+#formStatus:not(:empty) { color: var(--signal); }
+#formStatus.error { color: #ffaba2; }
+input[aria-invalid='true'] { border-color: #ffaba2; }
+
+.wall { margin-block: 26px 36px; }
+.wall-heading { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+h2, .wall-heading p { margin: 0; }
+h2 { font: 650 1.45rem var(--heading); }
+#wallStatus { color: var(--muted); font-size: .78rem; }
+.screens { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 12px; }
+.tile { display: flex; flex-direction: column; min-width: 0; background: var(--panel); border: 1px solid var(--line); }
+.tile-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px; padding: 9px 12px; }
+.tile-title, .platform { margin: 0; font-size: .76rem; }
+.platform { color: var(--muted); }
+.platform[data-platform='YouTube'] { color: #ffaba2; }
+.platform[data-platform='Facebook'] { color: #a1d2ff; }
+.display { display: grid; place-content: center; justify-items: center; position: relative; aspect-ratio: 16 / 9; min-height: 200px; background: repeating-linear-gradient(0deg, var(--display) 0 3px, #172021 3px 4px); }
+.display-number { font: 700 3rem/1 var(--mono); color: #8c9b94; }
+.display-label { font-size: .82rem; color: var(--muted); margin-top: 10px; }
+.display iframe { position: absolute; inset: 0; display: block; width: 100%; height: 100%; border: 0; background: var(--display); }
+.display .facebook-player, .display .facebook-player > span { position: absolute; inset: 0; }
+.display .facebook-player iframe { width: 100% !important; height: 100% !important; }
+.display iframe:focus-visible { outline-offset: -3px; }
+.tile-controls { align-items: center; padding: 9px 12px; font-size: .8rem; }
+.tile-action { padding: 5px 8px; }
+.loop-status { color: var(--muted); }
+.original { margin-left: auto; }
+body > footer { padding-block: 16px 25px; border-top: 1px solid var(--line); color: var(--muted); font-size: .84rem; }
+
+.wall-modes { margin-bottom: 12px; }
+.route-bar { align-items: center; grid-template-columns: 1fr auto; margin-bottom: 12px; }
+.route-bar p { max-width: 65ch; margin: 5px 0 0; color: var(--muted); font-size: .85rem; }
+.route-bar .route-summary { color: var(--signal); font-family: var(--mono); }
+.route-meta { flex-basis: 100%; min-height: 2.9em; margin: 0; color: var(--muted); font: .78rem/1.45 var(--mono); overflow-wrap: anywhere; }
+.route-tile[hidden] { display: none; }
+.route-tile[data-state='playing'] .route-meta, .route-tile[data-state='complete'] .route-meta { color: var(--signal); }
+.route-tile[data-state='error'] .route-meta { color: #ffaba2; }
+.route-tile .display video { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: contain; background: var(--display); }
+.route-tile .tile-controls { margin-top: auto; }
+
+@media (max-width: 880px) { .controls { grid-template-columns: 1fr; } }
+@media (max-width: 520px) {
+  .link-form { grid-template-columns: 1fr; }
+  .primary { justify-self: start; margin: 0 0 4px; }
+}

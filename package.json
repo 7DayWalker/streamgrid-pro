@@ -1,15 +1,18 @@
 {
-  "name": "multi-window-video-tester",
-  "version": "1.0.0",
-  "description": "Multi-window video player grid and watch time testing dashboard",
+  "name": "streamgrid-lab",
+  "version": "2.0.0",
+  "description": "YouTube and Facebook video wall with a separate local video playback lab",
   "main": "server.js",
   "type": "module",
   "scripts": {
     "start": "node server.js",
-    "dev": "node server.js"
+    "dev": "node server.js",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=20"
   },
   "dependencies": {
-    "cors": "^2.8.6",
     "express": "^4.22.3"
   }
 }

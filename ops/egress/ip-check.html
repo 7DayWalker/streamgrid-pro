@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+  <title>Screen IP Check · StreamGrid</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --page: #13161a;
+      --panel: #1e2228;
+      --black: #15181d;
+      --ink: #f1ece4;
+      --muted: #b5b0a8;
+      --line: #535359;
+      --accent: #ffbd73;
+      --good: #abdfbd;
+      --bad: #ffada5;
+      --mono: 'Cascadia Mono', Consolas, 'Courier New', monospace;
+      --heading: 'Bahnschrift', 'Franklin Gothic Medium', 'Trebuchet MS', sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--page); color: var(--ink); font: 1rem/1.55 'Segoe UI', Verdana, sans-serif; }
+    main, .masthead { max-width: 840px; margin: auto; padding-inline: max(16px, 4vw); }
+    .masthead { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 16px; padding-block: 16px; border-bottom: 1px solid var(--line); color: var(--muted); font: 700 .75rem var(--mono); letter-spacing: .1em; }
+    .masthead b, a { color: var(--accent); }
+    .intro { padding-block: clamp(20px, 5vw, 46px) 18px; }
+    h1 { margin: 0; font: 700 clamp(2.2rem, 6vw, 4rem)/1.03 var(--heading); letter-spacing: -.04em; }
+    p { margin-block: 8px 0; }
+    .hint { color: var(--muted); font-size: .88rem; }
+    form { margin-block: 0 20px; padding: clamp(12px, 4vw, 24px); background: var(--panel); border: 1px solid var(--line); border-top: 2px solid var(--accent); }
+    .field, .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+    .addresses { list-style: none; margin: 14px 0; padding: 0; }
+    .addresses li { display: grid; grid-template-columns: 8ch minmax(0, 1fr); gap: 3px 12px; align-items: center; padding-block: 8px; border-bottom: 1px solid var(--line); }
+    .addresses label { font: 700 .9rem var(--mono); }
+    .addresses small { grid-column: 2; color: var(--bad); }
+    select, input, button { font: inherit; color: var(--ink); background: var(--black); border: 1px solid var(--line); border-radius: 4px; padding: 7px 10px; }
+    input { width: 100%; max-width: 20ch; font-family: var(--mono); }
+    input[aria-invalid='true'] { border-color: var(--bad); }
+    button { cursor: pointer; }
+    button[type='submit'] { background: var(--accent); color: #22170a; font-weight: 700; border-color: var(--accent); }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+    [data-state='invalid'] { color: var(--bad); }
+    [data-state='pass'] { color: var(--good); }
+  </style>
+</head>
+<body>
+  <header class="masthead"><span>STREAMGRID <b>/</b> FIELD TEST 02</span><span>OFFLINE CHECK</span></header>
+  <main>
+    <header class="intro">
+      <h1>Screen IP Check</h1>
+      <p>Connect the VPN on each device and keep it connected. Open <a href="https://api4.ipify.org/" target="_blank" rel="noopener noreferrer">api4.ipify.org (opens a new tab)</a> in the browser that will play the clip. Copy the address shown on each device into the matching row here.</p>
+      <p class="hint">This page compares the addresses you enter. It doesn’t connect VPNs, verify that they stay connected, save the addresses, or send them anywhere.</p>
+    </header>
+    <form id="checkForm" autocomplete="off" novalidate>
+      <div class="field">
+        <label for="screenCount">Number of screens</label>
+        <select id="screenCount">
+          <option value="2">2</option>
+          <option value="4" selected>4</option>
+          <option value="8">8</option>
+          <option value="16">16</option>
+          <option value="32">32</option>
+          <option value="64">64</option>
+          <option value="128">128</option>
+        </select>
+      </div>
+      <ol class="addresses" id="addresses"></ol>
+      <div class="actions">
+        <button type="submit">Check IPs</button>
+        <button type="button" id="clearIps">Clear IPs</button>
+      </div>
+      <p id="status" role="status"></p>
+    </form>
+  </main>
+  <script>
+    'use strict';
+
+    const $ = (id) => document.getElementById(id);
+    const count = $('screenCount');
+    const list = $('addresses');
+    const status = $('status');
+    const rows = [];
+
+    function isPublicIpv4(address) {
+      const octets = address.split('.');
+      if (octets.length !== 4 || octets.some((octet) => !/^(0|[1-9][0-9]{0,2})$/.test(octet) || Number(octet) > 255)) return false;
+      const [a, b, c] = octets.map(Number);
+      return !(a === 0 || a === 10 || a === 127 || a >= 224 || (a === 100 && b >= 64 && b <= 127) ||
+        (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) ||
+        (a === 192 && ((b === 0 && (c === 0 || c === 2)) || (b === 88 && c === 99) || b === 168)) ||
+        (a === 198 && (b === 18 || b === 19 || (b === 51 && c === 100))) || (a === 203 && b === 0 && c === 113));
+    }
+
+    function setStatus(message, state = '') {
+      status.textContent = message;
+      status.dataset.state = state;
+    }
+
+    function setError({ input, error }, message = '') {
+      error.textContent = message;
+      error.hidden = !message;
+      if (message) input.setAttribute('aria-invalid', 'true');
+      else input.removeAttribute('aria-invalid');
+    }
+
+    function resetResults() {
+      for (const row of rows) setError(row);
+      setStatus(`Enter ${rows.length} addresses, then select Check IPs.`);
+    }
+
+    function renderRows() {
+      const size = Number(count.value);
+      while (rows.length > size) rows.pop().node.remove();
+      while (rows.length < size) {
+        const screen = rows.length + 1;
+        const node = document.createElement('li');
+        const input = document.createElement('input');
+        input.id = `ip-${screen}`;
+        input.type = 'text';
+        input.maxLength = 40;
+        input.autocapitalize = 'none';
+        input.spellcheck = false;
+        const label = document.createElement('label');
+        label.htmlFor = input.id;
+        label.textContent = `Screen ${screen}`;
+        const error = document.createElement('small');
+        error.id = `error-${screen}`;
+        input.setAttribute('aria-describedby', error.id);
+        node.append(label, input, error);
+        list.append(node);
+        rows.push({ screen, node, input, error });
+      }
+      resetResults();
+    }
+
+    $('checkForm').addEventListener('submit', (event) => {
+      event.preventDefault();
+      const byIp = new Map();
+      for (const row of rows) {
+        const ip = row.input.value.trim();
+        setError(row);
+        if (!isPublicIpv4(ip)) {
+          setError(row, ip ? 'Enter a public IPv4 address, as shown on the IP check page.' : 'Enter this screen’s address.');
+          continue;
+        }
+        if (!byIp.has(ip)) byIp.set(ip, []);
+        byIp.get(ip).push(row);
+      }
+      for (const group of byIp.values()) {
+        if (group.length < 2) continue;
+        for (const row of group) {
+          const others = group.filter((other) => other !== row).map((other) => other.screen);
+          setError(row, `Same address as screen${others.length === 1 ? '' : 's'} ${others.join(', ')}.`);
+        }
+      }
+      const invalid = rows.find((row) => !row.error.hidden);
+      if (invalid) {
+        setStatus(`${byIp.size} distinct public IPv4 addresses for ${rows.length} screens. Fix the marked rows and check again.`, 'invalid');
+        invalid.input.focus();
+      } else {
+        setStatus(`PASS: ${rows.length} screens, ${byIp.size} different public IPv4 addresses. Keep the VPNs connected and start the test clip together.`, 'pass');
+      }
+    });
+
+    count.addEventListener('change', renderRows);
+    list.addEventListener('input', resetResults);
+    $('clearIps').addEventListener('click', () => {
+      for (const { input } of rows) input.value = '';
+      resetResults();
+      rows[0].input.focus();
+    });
+    renderRows();
+  </script>
+</body>
+</html>

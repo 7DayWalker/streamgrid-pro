@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://connect.facebook.net/en_US/; style-src 'self'; frame-src https://www.youtube.com https://www.facebook.com https://staticxx.facebook.com/x/connect/xd_arbiter/; connect-src 'self'; media-src blob:; base-uri 'none'; form-action 'none'">
+  <title>StreamGrid — Video Wall</title>
+  <link rel="stylesheet" href="wall.css">
+  <script type="module" src="wall.js"></script>
+</head>
+<body>
+  <div id="fb-root" hidden></div>
+  <header class="masthead">
+    <div class="brand"><span class="brand-mark" aria-hidden="true">▦</span><span>STREAMGRID</span></div>
+    <a class="lab-link" href="../">Local playback lab <span aria-hidden="true">↗</span></a>
+  </header>
+  <main>
+    <div class="intro">
+      <p class="kicker" id="modeLabel"><span aria-hidden="true"></span><span id="modeLabelText">YouTube / Facebook</span></p>
+      <h1>Video wall<span>.</span></h1>
+      <p id="modeIntro">Paste one link for the whole wall, or give individual screens their own videos. Videos try to start muted and repeat. Stop one screen or use Stop all to stop the wall without clearing links.</p>
+    </div>
+
+    <div class="wall-modes sizes" role="group" aria-label="Video wall mode">
+      <button type="button" id="embedMode" aria-controls="embeddedWall" aria-pressed="true">YouTube / Facebook</button>
+      <button type="button" id="routedMode" aria-controls="routedWall" aria-pressed="false">Routed test</button>
+    </div>
+    <div id="embeddedWall">
+    <section class="controls" aria-label="Video wall controls">
+      <div class="size-control">
+        <span class="field-label" id="sizeLabel">Wall size</span>
+        <div class="sizes" id="sizes" role="group" aria-labelledby="sizeLabel">
+          <button type="button" data-size="6" aria-pressed="true">6</button>
+          <button type="button" data-size="8" aria-pressed="false">8</button>
+          <button type="button" data-size="16" aria-pressed="false">16</button>
+          <button type="button" data-size="32" aria-pressed="false">32</button>
+          <button type="button" data-size="64" aria-pressed="false">64</button>
+          <button type="button" data-size="128" aria-pressed="false">128</button>
+        </div>
+      </div>
+      <form id="linkForm" class="link-form">
+        <label class="field-label">Apply to
+          <select id="screenSelect" name="screen"><option value="all" selected>All screens</option></select>
+        </label>
+        <label class="field-label">Video URL
+          <input id="videoLink" type="url" name="video" placeholder="https://www.youtube.com/watch?v=…" autocomplete="off" spellcheck="false" required maxlength="2048" aria-describedby="linkHelp formStatus">
+        </label>
+        <button type="submit" class="primary" id="saveLink">Assign link</button>
+        <p id="linkHelp">Use a YouTube or public Facebook video link. All screens replaces links in the current layout. Links are cleared when you refresh.</p>
+        <p id="formStatus" role="status"></p>
+      </form>
+    </section>
+
+    <section class="wall" aria-labelledby="wallTitle">
+      <div class="wall-heading">
+        <h2 id="wallTitle">Screens</h2>
+        <p id="wallStatus" role="status">6 screens · 0 assigned · 0 active</p>
+        <div class="wall-actions" role="group" aria-label="Wall playback">
+          <button type="button" class="tile-action" id="startAll" disabled>Start all</button>
+          <button type="button" class="tile-action" id="stopAll" disabled>Stop all</button>
+        </div>
+      </div>
+      <ol id="screens" class="screens"></ol>
+    </section>
+    </div>
+
+    <section class="wall" id="routedWall" aria-labelledby="routedTitle" hidden>
+      <div class="route-bar controls">
+        <div>
+          <h2 id="routedTitle">Routed playback · 08</h2>
+          <p id="routeHelp">Each screen loads the same 12-second StreamGrid test clip. This mode does not load YouTube or Facebook.</p>
+          <p class="route-summary" id="routeSummary" role="status">Checking configuration…</p>
+        </div>
+        <div class="wall-actions" role="group" aria-label="Routed playback">
+          <button type="button" class="tile-action" id="routeStart" disabled>Start all 8</button>
+          <button type="button" class="tile-action" id="routeStop" disabled>Stop all</button>
+        </div>
+      </div>
+      <ol id="routeScreens" class="screens route-screens"></ol>
+    </section>
+  </main>
+  <footer id="embedFooter">Playback is provided by YouTube and Facebook. If a video cannot be embedded, open it on the original platform.</footer>
+  <footer id="routedFooter" hidden>Routed test uses only the bundled clip. The clip host reports the exit IP at download time. Playing downloaded bytes is local.</footer>
+</body>
+</html>

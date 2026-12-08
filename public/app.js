@@ -1,341 +1,459 @@
-// Multi-Window Video & Watch Hours Testing Script
-document.addEventListener('DOMContentLoaded', () => {
-  // Initialize Lucide icons
-  if (window.lucide) {
-    lucide.createIcons();
+import { createPlaybackGrid } from './playback.js';
+import { downloadReport, renderReport } from './report.js';
+
+const CLIP_SECONDS = 8;
+const CLIP_FPS = 20;
+const TICK_MS = 250;
+const CLIP_MIME_CANDIDATES = ['video/webm;codecs=vp8', 'video/webm;codecs=vp9', 'video/webm'];
+
+const $ = (id) => document.getElementById(id);
+
+const dom = {
+  windowButtons: $('windowButtons'),
+  durationSelect: $('durationSelect'),
+  videoFile: $('videoFile'),
+  sourceRadios: [...document.querySelectorAll('input[name="sourceType"]')],
+  startBtn: $('startBtn'),
+  stopBtn: $('stopBtn'),
+  resetBtn: $('resetBtn'),
+  progress: $('runProgress'),
+  statusText: $('statusText'),
+  runBadge: $('runBadge'),
+  countdown: $('countdown'),
+  emptyState: $('emptyState'),
+  videoGrid: $('videoGrid'),
+  reportPanel: $('reportPanel'),
+  reportBody: $('reportBody'),
+  downloadBtn: $('downloadBtn'),
+  docsBtn: $('docsBtn'),
+  docsModal: $('docsModal'),
+  closeDocsBtn: $('closeDocsBtn'),
+  ruleSeconds: $('ruleSeconds'),
+  ruleCompletion: $('ruleCompletion'),
+  metrics: {
+    rawStarts: $('rawStartsVal'),
+    playing: $('playingVal'),
+    buffering: $('bufferingVal'),
+    errors: $('errorsVal'),
+    startup: $('startupVal'),
+    played: $('playedVal'),
+    mockViews: $('mockViewsVal'),
+    suppressed: $('suppressedVal'),
+    rejected: $('rejectedVal'),
+  },
+};
+
+const state = {
+  windows: 16,
+  duration: 30,
+  sourceType: 'generated',
+  busy: false,
+  running: false,
+  completing: false,
+  clipUrl: null,
+  clipPromise: null,
+  fileUrl: null,
+  fileClipId: null,
+  run: null,
+  startedAt: null,
+  tickTimer: null,
+  lastReport: null,
+};
+
+function makeId() {
+  if (typeof globalThis.crypto.randomUUID === 'function') return globalThis.crypto.randomUUID();
+  return [...globalThis.crypto.getRandomValues(new Uint8Array(16))]
+    .map((byte) => byte.toString(16).padStart(2, '0')).join('');
+}
+
+function getClientId() {
+  const key = 'streamgrid-lab-client';
+  const generated = makeId();
+  try {
+    const existing = sessionStorage.getItem(key);
+    if (existing && /^[a-z0-9-]{16,64}$/i.test(existing)) return existing;
+    sessionStorage.setItem(key, generated);
+  } catch {
+    // Storage may be disabled; this ID remains stable for this page load.
   }
+  return generated;
+}
 
-  // State
-  let currentWindowCount = 16;
-  let activePlatform = 'youtube'; // 'youtube', 'facebook', 'hls'
-  let currentSourceType = 'iframe'; // 'iframe', 'hls', 'mp4'
-  let currentEmbedUrl = 'https://www.youtube.com/embed/jfKfPfyJRdk?autoplay=1&mute=1&enablejsapi=1&loop=1&playlist=jfKfPfyJRdk';
-  let isMutedAll = true;
-  let isAudioOnlyMode = false;
-  let totalWatchSeconds = 0;
-  let completedViewsCount = 0;
-  let tickerInterval = null;
+const clientId = getClientId();
 
-  // IP Proxy Pools
-  const ipPools = [
-    { name: 'Group A', ip: '185.220.101.4', class: 'g1' },
-    { name: 'Group B', ip: '104.28.19.82', class: 'g2' },
-    { name: 'Group C', ip: '198.51.100.45', class: 'g3' },
-    { name: 'Group D', ip: '203.0.113.12', class: 'g4' }
-  ];
+function setStatus(message, tone = '') {
+  dom.statusText.textContent = message;
+  dom.statusText.classList.toggle('is-error', tone === 'error');
+  dom.statusText.classList.toggle('is-success', tone === 'success');
+}
 
-  // DOM Elements
-  const videoGrid = document.getElementById('videoGrid');
-  const gridButtons = document.querySelectorAll('.grid-btn');
-  const platformTabs = document.querySelectorAll('.platform-tab');
+function setProgress(ratio) {
+  dom.progress.value = Math.min(1, Math.max(0, ratio));
+}
 
-  // Input sections
-  const youtubeInputSection = document.getElementById('youtubeInputSection');
-  const facebookInputSection = document.getElementById('facebookInputSection');
-  const hlsInputSection = document.getElementById('hlsInputSection');
+function formatMs(value) {
+  return value == null ? '—' : `${Math.round(value)} ms`;
+}
 
-  const youtubeUrlInput = document.getElementById('youtubeUrl');
-  const facebookUrlInput = document.getElementById('facebookUrl');
+function formatSeconds(value) {
+  return `${value.toFixed(1)}s`;
+}
 
-  const streamTypeSelect = document.getElementById('streamType');
-  const streamPresetSelect = document.getElementById('streamPreset');
-  const customUrlGroup = document.getElementById('customUrlGroup');
-  const customUrlInput = document.getElementById('customUrl');
+function syncControls() {
+  const locked = state.running || state.busy;
+  dom.startBtn.disabled = locked;
+  dom.stopBtn.disabled = !state.running || state.completing;
+  dom.resetBtn.disabled = locked;
+  dom.durationSelect.disabled = locked;
+  dom.videoFile.disabled = locked || state.sourceType !== 'file';
+  for (const chip of dom.windowButtons.querySelectorAll('button[data-count]')) chip.disabled = locked;
+  for (const radio of dom.sourceRadios) radio.disabled = locked;
+}
 
-  const applySourceBtn = document.getElementById('applySourceBtn');
-  const muteAllCheck = document.getElementById('muteAllCheck');
-  const audioOnlyCheck = document.getElementById('audioOnlyCheck');
-
-  // Top Controls
-  const playAllBtn = document.getElementById('playAllBtn');
-  const pauseAllBtn = document.getElementById('pauseAllBtn');
-  const muteToggleBtn = document.getElementById('muteToggleBtn');
-  const syncBtn = document.getElementById('syncBtn');
-
-  // Metrics DOM
-  const activeWindowsVal = document.getElementById('activeWindowsVal');
-  const watchHoursVal = document.getElementById('watchHoursVal');
-  const watchSecsVal = document.getElementById('watchSecsVal');
-  const viewsCountVal = document.getElementById('viewsCountVal');
-  const ipCountVal = document.getElementById('ipCountVal');
-  const bandwidthVal = document.getElementById('bandwidthVal');
-
-  // Docs Modal
-  const docsModal = document.getElementById('docsModal');
-  const openDocsBtn = document.getElementById('openDocsBtn');
-  const closeDocsBtn = document.getElementById('closeDocsBtn');
-
-  // Modal Listeners
-  openDocsBtn?.addEventListener('click', () => docsModal.style.display = 'flex');
-  closeDocsBtn?.addEventListener('click', () => docsModal.style.display = 'none');
-  docsModal?.addEventListener('click', (e) => {
-    if (e.target === docsModal) docsModal.style.display = 'none';
-  });
-
-  // URL Parsers
-  function parseYouTubeUrl(url) {
-    if (!url) return 'https://www.youtube.com/embed/jfKfPfyJRdk?autoplay=1&mute=1&enablejsapi=1';
-
-    let videoId = '';
-    // Standard youtube.com/watch?v=ID
-    if (url.includes('v=')) {
-      const match = url.match(/v=([a-zA-Z0-9_-]+)/);
-      if (match) videoId = match[1];
-    }
-    // Shortened youtu.be/ID
-    else if (url.includes('youtu.be/')) {
-      const match = url.match(/youtu\.be\/([a-zA-Z0-9_-]+)/);
-      if (match) videoId = match[1];
-    }
-    // Live stream or shorts youtube.com/live/ID or youtube.com/shorts/ID
-    else if (url.includes('/live/') || url.includes('/shorts/') || url.includes('/embed/')) {
-      const match = url.match(/\/(live|shorts|embed)\/([a-zA-Z0-9_-]+)/);
-      if (match) videoId = match[2];
-    }
-
-    if (videoId) {
-      return `https://www.youtube.com/embed/${videoId}?autoplay=1&mute=1&enablejsapi=1&loop=1&playlist=${videoId}`;
-    }
-    // Return original if already embed or unknown
-    return url;
+function setWindowCount(count) {
+  state.windows = count;
+  for (const chip of dom.windowButtons.querySelectorAll('button[data-count]')) {
+    const selected = Number(chip.dataset.count) === count;
+    chip.classList.toggle('is-active', selected);
+    chip.setAttribute('aria-pressed', String(selected));
   }
+}
 
-  function parseFacebookUrl(url) {
-    if (!url) return '';
-    const encoded = encodeURIComponent(url);
-    return `https://www.facebook.com/plugins/video.php?href=${encoded}&show_text=false&autoplay=true&mute=true`;
-  }
-
-  // Platform Tab Switches
-  platformTabs.forEach(tab => {
-    tab.addEventListener('click', () => {
-      platformTabs.forEach(t => t.classList.remove('active'));
-      tab.classList.add('active');
-
-      activePlatform = tab.dataset.platform;
-
-      youtubeInputSection.style.display = 'none';
-      facebookInputSection.style.display = 'none';
-      hlsInputSection.style.display = 'none';
-
-      if (activePlatform === 'youtube') {
-        youtubeInputSection.style.display = 'flex';
-      } else if (activePlatform === 'facebook') {
-        facebookInputSection.style.display = 'flex';
-      } else if (activePlatform === 'hls') {
-        hlsInputSection.style.display = 'flex';
-      }
-    });
-  });
-
-  // Preset Selection for HLS
-  streamPresetSelect?.addEventListener('change', (e) => {
-    if (e.target.value === 'custom') {
-      customUrlGroup.style.display = 'flex';
-    } else {
-      customUrlGroup.style.display = 'none';
+async function loadHealth() {
+  try {
+    const { viewRule } = await api('/api/health');
+    dom.ruleSeconds.textContent = viewRule.minPlayedSeconds;
+    dom.ruleCompletion.textContent = Math.round(viewRule.minCompletionRatio * 100);
+  } catch {
+    if (!state.busy && !state.running && !state.lastReport) {
+      setStatus('The lab server is not reachable. Check that it is running and reload.', 'error');
     }
-  });
-
-  // Apply Source Button Click
-  applySourceBtn.addEventListener('click', () => {
-    if (activePlatform === 'youtube') {
-      const rawUrl = youtubeUrlInput.value.trim();
-      currentEmbedUrl = parseYouTubeUrl(rawUrl);
-      currentSourceType = 'iframe';
-    } else if (activePlatform === 'facebook') {
-      const rawUrl = facebookUrlInput.value.trim();
-      currentEmbedUrl = parseFacebookUrl(rawUrl);
-      currentSourceType = 'iframe';
-    } else if (activePlatform === 'hls') {
-      currentSourceType = streamTypeSelect.value;
-      if (streamPresetSelect.value === 'custom') {
-        currentEmbedUrl = customUrlInput.value.trim();
-      } else {
-        currentEmbedUrl = streamPresetSelect.value;
-      }
-    }
-
-    renderGrid(currentWindowCount);
-  });
-
-  // Grid Presets (8, 16, 32, 64, 128)
-  gridButtons.forEach(btn => {
-    btn.addEventListener('click', () => {
-      gridButtons.forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
-      const count = parseInt(btn.dataset.count, 10);
-      currentWindowCount = count;
-      renderGrid(count);
-    });
-  });
-
-  // Performance Controls
-  muteAllCheck?.addEventListener('change', (e) => {
-    isMutedAll = e.target.checked;
-    updateAllMuteState();
-  });
-
-  audioOnlyCheck?.addEventListener('change', (e) => {
-    isAudioOnlyMode = e.target.checked;
-    renderGrid(currentWindowCount);
-  });
-
-  // Global Controls
-  playAllBtn?.addEventListener('click', () => {
-    const videos = document.querySelectorAll('.video-element');
-    videos.forEach(v => v.play().catch(() => {}));
-  });
-
-  pauseAllBtn?.addEventListener('click', () => {
-    const videos = document.querySelectorAll('.video-element');
-    videos.forEach(v => v.pause());
-  });
-
-  muteToggleBtn?.addEventListener('click', () => {
-    isMutedAll = !isMutedAll;
-    if (muteAllCheck) muteAllCheck.checked = isMutedAll;
-    updateAllMuteState();
-  });
-
-  syncBtn?.addEventListener('click', () => {
-    renderGrid(currentWindowCount);
-  });
-
-  function updateAllMuteState() {
-    const videos = document.querySelectorAll('.video-element');
-    videos.forEach(v => v.muted = isMutedAll);
-    muteToggleBtn.innerHTML = isMutedAll ? `<i data-lucide="volume-x"></i>` : `<i data-lucide="volume-2"></i>`;
-    if (window.lucide) lucide.createIcons();
   }
+}
 
-  // Render Grid
-  function renderGrid(count) {
-    videoGrid.innerHTML = '';
-    videoGrid.className = `video-grid grid-${count}`;
-
-    for (let i = 1; i <= count; i++) {
-      const card = createVideoCard(i, count);
-      videoGrid.appendChild(card);
-    }
-
-    if (window.lucide) lucide.createIcons();
-    updateMetrics();
-  }
-
-  // Create Video Card Component
-  function createVideoCard(index, totalCount) {
-    const card = document.createElement('div');
-    card.className = 'video-card';
-
-    // Assign IP Group based on index
-    const ipGroupIndex = Math.floor((index - 1) / Math.max(1, Math.ceil(totalCount / 4))) % 4;
-    const assignedIp = ipPools[ipGroupIndex];
-
-    const cardHeader = document.createElement('div');
-    cardHeader.className = 'video-card-header';
-    cardHeader.innerHTML = `
-      <span class="win-title">Win #${String(index).padStart(2, '0')}</span>
-      <span class="ip-badge ${assignedIp.class}">IP: ${assignedIp.ip}</span>
-    `;
-
-    const videoContainer = document.createElement('div');
-    videoContainer.className = 'video-container';
-
-    if (isAudioOnlyMode) {
-      // Audio / Lightweight Canvas Preview for 64/128 grids
-      videoContainer.innerHTML = `
-        <div class="canvas-preview">
-          <i data-lucide="activity" class="pulse-icon"></i>
-          <span>Stream Active</span>
-          <span style="font-size:0.6rem; color:#64748b;">(Simulated Lightweight Load)</span>
-        </div>
-      `;
-    } else if (currentSourceType === 'iframe') {
-      const iframe = document.createElement('iframe');
-      iframe.className = 'video-iframe';
-      iframe.src = currentEmbedUrl;
-      iframe.allow = "autoplay; encrypted-media; picture-in-picture";
-      iframe.allowFullscreen = true;
-      videoContainer.appendChild(iframe);
-    } else {
-      const video = document.createElement('video');
-      video.className = 'video-element';
-      video.autoplay = true;
-      video.loop = true;
-      video.muted = isMutedAll;
-      video.playsInline = true;
-
-      // Handle HLS vs MP4
-      if (currentSourceType === 'hls' && window.Hls && Hls.isSupported()) {
-        const hls = new Hls({
-          maxBufferLength: 10,
-          maxMaxBufferLength: 20,
-          enableWorker: true
-        });
-        hls.loadSource(currentEmbedUrl);
-        hls.attachMedia(video);
-      } else {
-        video.src = currentEmbedUrl;
-      }
-
-      video.addEventListener('ended', () => {
-        completedViewsCount++;
-        viewsCountVal.textContent = completedViewsCount;
-      });
-
-      videoContainer.appendChild(video);
-    }
-
-    const cardFooter = document.createElement('div');
-    cardFooter.className = 'video-card-footer';
-    cardFooter.innerHTML = `
-      <span><span class="status-dot playing"></span> Playing</span>
-      <span class="watch-time-lbl" data-sec="0">0s</span>
-    `;
-
-    card.appendChild(cardHeader);
-    card.appendChild(videoContainer);
-    card.appendChild(cardFooter);
-
-    return card;
-  }
-
-  // Real-Time Watch Hours & Metrics Ticker
-  function startTicker() {
-    if (tickerInterval) clearInterval(tickerInterval);
-
-    tickerInterval = setInterval(() => {
-      // For each active window, increment watch seconds
-      totalWatchSeconds += currentWindowCount;
-
-      const watchHours = (totalWatchSeconds / 3600).toFixed(4);
-
-      if (watchHoursVal) watchHoursVal.textContent = `${watchHours} hrs`;
-      if (watchSecsVal) watchSecsVal.textContent = `${totalWatchSeconds.toLocaleString()} total window-sec`;
-
-      // Update Individual Card Footer Time Labels
-      document.querySelectorAll('.watch-time-lbl').forEach(lbl => {
-        let currentSec = parseInt(lbl.getAttribute('data-sec') || '0', 10) + 1;
-        lbl.setAttribute('data-sec', currentSec);
-        lbl.textContent = `${currentSec}s`;
-      });
-
-      // Bandwidth estimation (~1.2 Mbps per window)
-      const bwFactor = isAudioOnlyMode ? 0.1 : 1.2;
-      const estBw = (currentWindowCount * bwFactor).toFixed(1);
-      if (bandwidthVal) bandwidthVal.textContent = `${estBw} Mbps`;
-
-    }, 1000);
-  }
-
-  function updateMetrics() {
-    if (activeWindowsVal) activeWindowsVal.textContent = `${currentWindowCount} / ${currentWindowCount}`;
-    if (ipCountVal) ipCountVal.textContent = `${ipPools.length} Proxy Pools`;
-  }
-
-  // Initial Load with YouTube embed
-  currentEmbedUrl = parseYouTubeUrl(youtubeUrlInput.value);
-  renderGrid(16);
-  startTicker();
+dom.windowButtons.addEventListener('click', (event) => {
+  const button = event.target.closest('button[data-count]');
+  if (button && !state.running && !state.busy) setWindowCount(Number(button.dataset.count));
 });
+
+for (const radio of dom.sourceRadios) {
+  radio.addEventListener('change', () => {
+    if (!radio.checked) return;
+    state.sourceType = radio.value;
+    syncControls();
+    if (state.sourceType === 'file') dom.videoFile.focus();
+  });
+}
+
+dom.docsBtn.addEventListener('click', () => dom.docsModal.showModal());
+dom.closeDocsBtn.addEventListener('click', () => dom.docsModal.close());
+dom.docsModal.addEventListener('click', (event) => {
+  if (event.target === dom.docsModal) dom.docsModal.close();
+});
+
+function drawPattern(ctx, elapsedMs, durationMs) {
+  const width = 640;
+  const height = 360;
+  const progress = Math.min(1, elapsedMs / durationMs);
+
+  ctx.fillStyle = '#050b16';
+  ctx.fillRect(0, 0, width, height);
+
+  ctx.strokeStyle = 'rgba(79, 140, 255, 0.14)';
+  ctx.lineWidth = 1;
+  for (let x = 0; x <= width; x += 40) {
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x, height);
+    ctx.stroke();
+  }
+  for (let y = 0; y <= height; y += 40) {
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(width, y);
+    ctx.stroke();
+  }
+
+  const sweepX = progress * width;
+  const sweep = ctx.createLinearGradient(sweepX - 90, 0, sweepX + 20, 0);
+  sweep.addColorStop(0, 'rgba(79, 140, 255, 0)');
+  sweep.addColorStop(0.8, 'rgba(79, 140, 255, 0.22)');
+  sweep.addColorStop(1, 'rgba(167, 139, 250, 0.5)');
+  ctx.fillStyle = sweep;
+  ctx.fillRect(Math.max(0, sweepX - 90), 0, 110, height);
+
+  for (let i = 0; i < 24; i += 1) {
+    const barHeight = 24 + ((i * 37 + Math.floor(elapsedMs / 90) * 11) % 118);
+    ctx.fillStyle = `rgba(79, 140, 255, ${0.14 + (i % 5) * 0.05})`;
+    ctx.fillRect(20 + i * 25, height - 34 - barHeight, 16, barHeight);
+  }
+
+  ctx.fillStyle = '#f8fafc';
+  ctx.font = '700 40px system-ui, sans-serif';
+  ctx.fillText('STREAMGRID LAB', 36, 96);
+  ctx.fillStyle = '#93c5fd';
+  ctx.font = '600 17px system-ui, sans-serif';
+  ctx.fillText('LOCAL TEST CLIP — NOT PLATFORM MEDIA', 38, 126);
+  ctx.fillStyle = '#e2e8f0';
+  ctx.font = '700 26px ui-monospace, monospace';
+  ctx.fillText(`${(elapsedMs / 1000).toFixed(2)}s / ${(durationMs / 1000).toFixed(1)}s`, 38, 188);
+  ctx.fillStyle = '#64748b';
+  ctx.font = '500 14px system-ui, sans-serif';
+  ctx.fillText(`Frame ${Math.floor(elapsedMs * CLIP_FPS / 1000)} · canvas capture`, 38, 214);
+
+  ctx.fillStyle = '#0f1b2f';
+  ctx.fillRect(38, height - 74, width - 76, 10);
+  const bar = ctx.createLinearGradient(38, 0, width - 38, 0);
+  bar.addColorStop(0, '#4f8cff');
+  bar.addColorStop(1, '#a78bfa');
+  ctx.fillStyle = bar;
+  ctx.fillRect(38, height - 74, (width - 76) * progress, 10);
+}
+
+function createGeneratedClip(onProgress) {
+  if (state.clipUrl) return Promise.resolve(state.clipUrl);
+  if (state.clipPromise) return state.clipPromise;
+
+  state.clipPromise = new Promise((resolve, reject) => {
+    if (typeof MediaRecorder === 'undefined') {
+      reject(new Error('This browser has no MediaRecorder support. Use Chrome/Edge or provide a custom test stream.'));
+      return;
+    }
+
+    const canvas = document.createElement('canvas');
+    canvas.width = 320;
+    canvas.height = 180;
+    if (typeof canvas.captureStream !== 'function') {
+      reject(new Error('This browser cannot capture a canvas stream. Use Chrome/Edge or provide a custom test stream.'));
+      return;
+    }
+
+    const ctx = canvas.getContext('2d');
+    const stream = canvas.captureStream(CLIP_FPS);
+    const mimeType = CLIP_MIME_CANDIDATES.find((candidate) => MediaRecorder.isTypeSupported?.(candidate));
+    if (!ctx || !mimeType) {
+      stream.getTracks().forEach((track) => track.stop());
+      reject(new Error('No supported WebM recorder found. Use Chrome/Edge or provide a custom test stream.'));
+      return;
+    }
+
+    ctx.scale(0.5, 0.5);
+    let recorder;
+    try {
+      recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 450_000 });
+    } catch (error) {
+      stream.getTracks().forEach((track) => track.stop());
+      reject(error);
+      return;
+    }
+
+    const chunks = [];
+    let settled = false;
+    let frameId;
+    let stopTimer;
+    const cleanup = () => {
+      cancelAnimationFrame(frameId);
+      clearTimeout(stopTimer);
+      for (const track of stream.getTracks()) track.stop();
+    };
+
+    recorder.addEventListener('dataavailable', (event) => {
+      if (event.data && event.data.size) chunks.push(event.data);
+    });
+    recorder.addEventListener('error', (event) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      reject(event.error ?? new Error('Clip recording failed.'));
+    });
+    recorder.addEventListener('stop', () => {
+      cleanup();
+      if (settled) return;
+      settled = true;
+      const blob = new Blob(chunks, { type: mimeType.split(';')[0] });
+      if (!blob.size) {
+        reject(new Error('The generated clip is empty.'));
+        return;
+      }
+      state.clipUrl = URL.createObjectURL(blob);
+      onProgress?.(1);
+      resolve(state.clipUrl);
+    }, { once: true });
+
+    const durationMs = CLIP_SECONDS * 1000;
+    const started = performance.now();
+    const renderFrame = () => {
+      const elapsed = Math.min(durationMs, performance.now() - started);
+      drawPattern(ctx, elapsed, durationMs);
+      onProgress?.(elapsed / durationMs);
+      if (elapsed < durationMs) frameId = requestAnimationFrame(renderFrame);
+    };
+
+    try {
+      recorder.start(250);
+      stopTimer = setTimeout(() => {
+        if (recorder.state === 'recording') recorder.stop();
+      }, durationMs);
+      renderFrame();
+    } catch (error) {
+      settled = true;
+      cleanup();
+      reject(error);
+    }
+  }).catch((error) => {
+    state.clipPromise = null;
+    throw error;
+  });
+
+  return state.clipPromise;
+}
+
+async function api(path, body) {
+  const response = await fetch(path, {
+    signal: AbortSignal.timeout(8000),
+    ...(body === undefined ? {} : {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    }),
+  });
+  const result = await response.json();
+  if (!response.ok) throw new Error(result.error || `Server returned ${response.status}.`);
+  return result;
+}
+
+function paintMetrics(tiles) {
+  const starts = tiles.filter((tile) => tile.startupMs !== null);
+  dom.metrics.rawStarts.textContent = tiles.filter((tile) => tile.startupMs !== null || tile.playedSeconds > 0).length;
+  dom.metrics.playing.textContent = tiles.filter((tile) => tile.state === 'playing').length;
+  dom.metrics.buffering.textContent = tiles.filter((tile) => tile.state === 'buffering').length;
+  dom.metrics.errors.textContent = tiles.reduce((total, tile) => total + tile.errors, 0);
+  dom.metrics.startup.textContent = formatMs(starts.length ? starts.reduce((total, tile) => total + tile.startupMs, 0) / starts.length : null);
+  dom.metrics.played.textContent = formatSeconds(tiles.reduce((total, tile) => total + tile.playedSeconds, 0));
+}
+
+function paintBadge(label, live = false) {
+  dom.runBadge.textContent = label;
+  dom.runBadge.classList.toggle('is-live', live);
+}
+
+function clearResult() {
+  state.lastReport = null;
+  dom.reportPanel.hidden = true;
+  dom.reportBody.replaceChildren();
+  dom.videoGrid.replaceChildren();
+  dom.emptyState.hidden = false;
+  for (const metric of ['mockViews', 'suppressed', 'rejected']) dom.metrics[metric].textContent = '—';
+  paintMetrics([]);
+  setProgress(0);
+  dom.countdown.textContent = '—';
+  paintBadge('No active run');
+}
+
+async function startRun() {
+  if (state.busy || state.running) return;
+  const file = state.sourceType === 'file' ? dom.videoFile.files[0] : null;
+  if (state.sourceType === 'file' && !file) {
+    setStatus('Choose a local video file before starting.', 'error');
+    dom.videoFile.focus();
+    return;
+  }
+
+  state.busy = true;
+  state.duration = Number(dom.durationSelect.value);
+  clearResult();
+  syncControls();
+  try {
+    const source = file ? { type: 'file', clipId: state.fileClipId ??= makeId() } : { type: 'generated' };
+    if (!file && !state.clipUrl) setStatus('Recording the test pattern. Keep this tab visible.');
+    const url = file ? (state.fileUrl = URL.createObjectURL(file)) : await createGeneratedClip(setProgress);
+    setStatus('Preparing the players…');
+    setProgress(0);
+    const { id } = await api('/api/test-runs', { clientId, source, tileCount: state.windows, durationSeconds: state.duration });
+    state.run = { id, grid: createPlaybackGrid(dom.videoGrid, state.windows, url, file ? 0 : CLIP_SECONDS) };
+    state.startedAt = performance.now();
+    state.running = true;
+    dom.emptyState.hidden = true;
+    setStatus(`Testing ${state.windows} muted players in this tab.`);
+    paintBadge(`${state.windows} windows · Running`, true);
+    state.run.grid.start();
+    state.tickTimer = setInterval(updateRun, TICK_MS);
+    updateRun();
+  } catch (error) {
+    clearInterval(state.tickTimer);
+    state.run?.grid.stop();
+    state.run = null;
+    state.running = false;
+    releaseFile();
+    clearResult();
+    setStatus(`Run could not start: ${error.message}`, 'error');
+  } finally {
+    state.busy = false;
+    syncControls();
+  }
+}
+
+function updateRun() {
+  if (!state.running || state.completing) return;
+  const tiles = state.run.grid.snapshot();
+  paintMetrics(tiles);
+  const elapsed = (performance.now() - state.startedAt) / 1000;
+  setProgress(elapsed / state.duration);
+  dom.countdown.textContent = `${Math.max(0, Math.ceil(state.duration - elapsed))}s max remaining`;
+  if (tiles.every(({ state }) => state === 'ended' || state === 'error')) void finishRun('Players finished');
+  else if (elapsed >= state.duration) void finishRun('Time limit reached');
+}
+
+function releaseFile() {
+  if (state.fileUrl) URL.revokeObjectURL(state.fileUrl);
+  state.fileUrl = null;
+}
+
+async function finishRun(reason) {
+  if (!state.running || state.completing) return;
+  state.completing = true;
+  syncControls();
+  clearInterval(state.tickTimer);
+  const { id, grid } = state.run;
+  const tiles = grid.stop();
+  releaseFile();
+  paintMetrics(tiles);
+  paintBadge('Saving report');
+  dom.countdown.textContent = '—';
+  setProgress(1);
+  try {
+    const report = await api(`/api/test-runs/${id}/complete`, { tiles });
+    state.lastReport = report;
+    dom.metrics.mockViews.textContent = report.mockAnalytics.uniqueCountedViews;
+    dom.metrics.suppressed.textContent = report.mockAnalytics.suppressedDuplicateViews;
+    dom.metrics.rejected.textContent = report.summary.rejectedViews;
+    renderReport(dom.reportBody, report);
+    dom.reportPanel.hidden = false;
+    paintBadge('Run finished');
+    setStatus(`${reason}. Report ready.`, 'success');
+  } catch (error) {
+    paintBadge('Report unavailable');
+    setStatus(`Playback stopped, but the report could not be saved: ${error.message}`, 'error');
+  } finally {
+    state.run = null;
+    state.running = false;
+    state.completing = false;
+    syncControls();
+  }
+}
+
+dom.videoFile.addEventListener('change', () => { state.fileClipId = null; });
+dom.startBtn.addEventListener('click', startRun);
+dom.stopBtn.addEventListener('click', () => { void finishRun('Stopped'); });
+dom.resetBtn.addEventListener('click', () => {
+  clearResult();
+  setStatus('Ready. Choose a source and start a run.');
+});
+dom.downloadBtn.addEventListener('click', () => {
+  if (state.lastReport) downloadReport(state.lastReport);
+});
+
+setWindowCount(state.windows);
+paintMetrics([]);
+syncControls();
+void loadHealth();

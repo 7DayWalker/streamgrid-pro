@@ -1,0 +1,2 @@
+/ops/wireguard/*.sh text eol=lf
+/ops/routed-wall/*.sh text eol=lf

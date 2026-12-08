@@ -1,0 +1,65 @@
+:root {
+  color-scheme: dark;
+  --page: #13161a;
+  --panel: #1e2228;
+  --black: #15181d;
+  --ink: #f1ece4;
+  --muted: #b5b0a8;
+  --line: #47474a;
+  --accent: #ffbd73;
+  --mono: 'Cascadia Mono', Consolas, 'Courier New', monospace;
+  --heading: 'Bahnschrift', 'Franklin Gothic Medium', 'Trebuchet MS', sans-serif;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--ink); font: 1rem/1.5 'Segoe UI', Verdana, sans-serif; }
+main, footer, .masthead { max-width: 1150px; margin-inline: auto; padding-inline: max(16px, 3vw); }
+.masthead { padding-block: 15px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 5px 16px; border-bottom: 1px solid var(--line); font: 700 .75rem var(--mono); letter-spacing: .1em; color: var(--muted); }
+.masthead b, .eyebrow { color: var(--accent); }
+.intro { padding-block: clamp(24px, 6vw, 62px) 22px; }
+.eyebrow { margin: 0; font: 700 .8rem var(--mono); text-transform: uppercase; letter-spacing: .12em; }
+h1 { margin: 7px 0; font: 700 clamp(2.25rem, 6vw, 4.6rem)/1.02 var(--heading); letter-spacing: -.045em; }
+.intro > p:last-child { color: var(--muted); max-width: 62ch; margin-bottom: 0; }
+.workspace { display: grid; grid-template-columns: 1.35fr 1fr; gap: 14px; align-items: start; }
+.panel { min-width: 0; background: var(--panel); border: 1px solid var(--line); padding: clamp(12px, 3vw, 22px); }
+.workspace .panel:first-child { border-top: 2px solid var(--accent); }
+h2 { margin: 0 0 14px; font: 700 .9rem var(--mono); }
+.display { position: relative; aspect-ratio: 16 / 9; background: #151219; border: 1px solid var(--line); }
+.display video { display: block; width: 100%; height: 100%; object-fit: contain; }
+.standby { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; background: repeating-linear-gradient(0deg, #18151b 0 4px, #252129 4px 5px); color: var(--accent); font-family: var(--mono); }
+.standby[hidden] { display: none; }
+.standby span { font-size: clamp(2rem, 6vw, 3.8rem); font-weight: 700; }
+.standby small { color: var(--muted); font-size: .73rem; letter-spacing: .08em; }
+form { margin-top: 13px; }
+label { display: block; font-weight: 650; font-size: .85rem; margin-bottom: 5px; }
+input, button { font: inherit; }
+input[type='text'], button { border: 1px solid var(--line); border-radius: 4px; background: var(--black); color: var(--ink); padding: 7px 11px; }
+input[type='text'] { width: 100%; }
+input[type='text']::placeholder { color: var(--muted); }
+button:not(:disabled) { cursor: pointer; }
+button:not(:disabled):hover { border-color: var(--accent); }
+button:disabled { opacity: .54; }
+button.accent { background: var(--accent); border-color: var(--accent); color: #22170a; font-weight: 700; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.hint, .status, footer { font-size: .85rem; }
+.hint, footer { color: var(--muted); }
+.hint, .status { margin-block: 7px; }
+.status { margin-top: 12px; color: var(--accent); }
+.measurements dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 0 0 10px; }
+.measurements dl > div { display: grid; align-content: space-between; gap: 8px; padding: 10px; background: var(--black); border: 1px solid var(--line); }
+dt { font-size: .77rem; color: var(--muted); }
+dd { margin: 0; font: 700 clamp(.94rem, 2vw, 1.35rem) var(--mono); }
+.measurements button { margin-top: 6px; }
+.comparison { margin-block: 14px; }
+.compare-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 18px; }
+.compare-head h2 { margin-bottom: 4px; }
+.import-control { min-width: 0; }
+input[type='file'] { max-width: 100%; font-size: .85rem; }
+.table-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: .84rem; }
+th, td { text-align: left; padding: 8px; border-bottom: 1px solid var(--line); }
+th { background: var(--black); }
+td:not(:first-child) { white-space: nowrap; font-variant-numeric: tabular-nums; }
+td:first-child { overflow-wrap: anywhere; min-width: 85px; }
+footer { padding-block: 10px 25px; }
+@media (max-width: 730px) { .workspace { grid-template-columns: minmax(0, 1fr); } }

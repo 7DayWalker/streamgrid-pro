@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; media-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Regional Playback Check · StreamGrid</title>
+  <link rel="stylesheet" href="regional.css">
+  <script type="module" src="regional.js"></script>
+</head>
+<body>
+  <header class="masthead"><span>STREAMGRID <b> / </b> FIELD TEST 01</span><span>PROGRESSIVE MP4</span></header>
+  <main>
+    <header class="intro">
+      <p class="eyebrow">One clip · Multiple locations</p>
+      <h1>Regional Playback Check</h1>
+      <p>Have a tester in each location open the same hosted page and start the clip. Compare startup delay and playback stalls using their downloaded reports.</p>
+    </header>
+
+    <div class="workspace">
+      <section class="panel" aria-labelledby="testTitle">
+        <h2 id="testTitle">01 / Run a test</h2>
+        <div class="display">
+          <video id="probe" preload="none" playsinline muted aria-label="Synthetic playback test pattern"></video>
+          <div id="standby" class="standby" aria-hidden="true"><span>SG / 01</span><small>12 SEC · 480P · TEST PATTERN</small></div>
+        </div>
+        <form id="testForm">
+          <label for="region">Tester location</label>
+          <input id="region" type="text" placeholder="e.g. Lagos, Nigeria" maxlength="60" autocomplete="off" required aria-describedby="regionHelp">
+          <p id="regionHelp" class="hint">This is a label, not a location switch. The test uses this device’s connection.</p>
+          <div class="actions">
+            <button id="start" class="accent" type="submit">Start playback test</button>
+            <button id="stop" type="button" disabled>Stop</button>
+          </div>
+        </form>
+        <p id="runStatus" class="status" role="status">Ready. Nothing is loaded until you start.</p>
+      </section>
+
+      <section class="panel measurements" aria-labelledby="resultTitle">
+        <h2 id="resultTitle">02 / Measurements</h2>
+        <dl>
+          <div><dt>Startup delay</dt><dd id="startup">—</dd></div>
+          <div><dt>Buffering stalls</dt><dd id="stalls">—</dd></div>
+          <div><dt>Time spent buffering</dt><dd id="rebuffer">—</dd></div>
+          <div><dt>Media played</dt><dd id="played">—</dd></div>
+        </dl>
+        <p class="hint">Startup is measured from Start to the browser’s first playing event. Stalls are counted only after playback begins.</p>
+        <button id="download" type="button" disabled>Download latest report</button>
+      </section>
+    </div>
+
+    <section class="panel comparison" aria-labelledby="compareTitle">
+      <div class="compare-head">
+        <div><h2 id="compareTitle">03 / Compare locations</h2><p class="hint">Import JSON reports from other testers. Reports stay in this tab.</p></div>
+        <div class="import-control"><label for="imports">Import reports</label><input id="imports" type="file" accept=".json,application/json" multiple></div>
+      </div>
+      <p id="importStatus" class="hint" role="status"></p>
+      <div class="table-wrap" tabindex="0" aria-label="Regional report comparison">
+        <table>
+          <thead><tr><th scope="col">Location</th><th scope="col">Outcome</th><th scope="col">Startup</th><th scope="col">Stalls</th><th scope="col">Buffering</th><th scope="col">Played</th><th scope="col">Run time (UTC)</th></tr></thead>
+          <tbody id="reports"><tr><td colspan="7">No reports yet.</td></tr></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+  <footer>Results describe this host, browser and connection. They do not measure YouTube, Facebook or live adaptive streaming.</footer>
+</body>
+</html>

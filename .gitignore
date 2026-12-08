@@ -2,3 +2,6 @@ node_modules/
 /tmp/
 *.log
 uploads/
+sg-player-*.conf
+/ops/routed-wall/screen-*.conf
+/ops/routed-wall/routes.json
